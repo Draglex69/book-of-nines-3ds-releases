@@ -1,0 +1,31 @@
+# Publishes files/BookOfNines.cia and .3dsx as the release v<files/VERSION>, marked as the latest one, so the FBI QR
+# code (releases/latest/download/BookOfNines.cia) always installs the newest game.
+name: Release
+on:
+  push:
+    branches: [main]
+    paths: [files/**]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="v$(tr -d ' \n' < files/VERSION)"
+          if gh release view "$V" >/dev/null 2>&1; then
+            gh release upload "$V" files/BookOfNines.cia files/BookOfNines.3dsx --clobber
+          else
+            gh release create "$V" files/BookOfNines.cia files/BookOfNines.3dsx --latest --title "The Book of Nines for 3DS ${V#v}" \
+              --notes "Install with FBI: Remote Install > Scan QR Code, with the code in the README. Or download BookOfNines.cia (FBI) or BookOfNines.3dsx (Homebrew Launcher) below."
+          fi
+      - name: Check the QR code's address
+        run: |
+          sleep 5
+          curl -sfL -o got.cia https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/BookOfNines.cia
+          cmp got.cia files/BookOfNines.cia && echo "The QR code's address gives the newest .cia"
